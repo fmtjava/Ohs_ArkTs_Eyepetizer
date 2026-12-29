@@ -6,6 +6,7 @@ import { QueryResult } from '../model/AliYunQueryTaskResponse';
 import { ImagePromptInput, ImageSynthesisParam } from '../model/dto/ImageSynthesisParam';
 import { Message } from '../model/dto/QueryChatParam';
 import { ChatLineDrawingWidget } from '../view/ChatLineDrawingWidget';
+import { MessageDataSource } from '../datasource/MessageDataSource';
 import nativeModule from 'libentry.so';
 
 const TAG = "IntelligentDrawingPage";
@@ -25,7 +26,7 @@ struct IntelligentDrawingPage {
     { value: '1024*1024' },
   ];
   // 消息列表
-  @State msgList: Message[] = [];
+  private msgList: MessageDataSource = new MessageDataSource();
   // 尺寸下拉选项选中的值
   @State sizeStr: string = '512*1024';
   // 按钮的透明度
@@ -85,22 +86,18 @@ struct IntelligentDrawingPage {
 
   @Builder
   private ChatListView() {
-    Scroll() {
-      Column() {
-        ForEach(this.msgList, (message: Message) => {
-          ChatLineDrawingWidget({ msg: message });
-        }, (_message: Message, index: number) => `chat-list-key-${index}`)
-      }
-      .width('100%')
-      .padding({
-        left: 10,
-        top: 10,
-        right: 10,
-        bottom: 10
-      })
-      .alignItems(HorizontalAlign.Start)
+    List() {
+      LazyForEach(this.msgList, (message: Message) => {
+        ListItem() {
+          ChatLineDrawingWidget({ msg: message })
+        }
+        .width('100%')
+      }, (_message: Message, index: number) => `chat-list-key-${index}`)
     }
-    .align(Alignment.TopStart)
+    .width('100%')
+    .padding({ left: 10, right: 10 })
+    .contentStartOffset(10)
+    .contentEndOffset(10)
     .layoutWeight(1)
     .backgroundColor('#F8F7F8')
     .scrollBar(BarState.Off)
@@ -170,7 +167,7 @@ struct IntelligentDrawingPage {
             this.isShowLoading = true;
             // 写入到消息列表
             const message: Message = new Message('user', this.chatInput);
-            this.msgList = [...this.msgList, message];
+            this.msgList.pushData(message);
 
             // 构建请求体
             const promptInput = new ImagePromptInput(this.chatInput);
@@ -194,7 +191,7 @@ struct IntelligentDrawingPage {
               const queryResults: QueryResult[] | undefined = pollResult.data;
               if (queryResults && queryResults.length > 0) {
                 const responseMessage = new Message('assistant', queryResults[0].url)
-                this.msgList = [...this.msgList, responseMessage];
+                this.msgList.pushData(responseMessage);
               }
               // 清空对话框
               this.chatInput = '';

@@ -3,6 +3,7 @@ import { IntelligentChatViewModel } from '../viewmodel/IntelligentChatViewModel'
 import { PromptAction } from '@kit.ArkUI';
 import { Choice } from '../model/ChatResponse';
 import { ChatLineWidget } from '../view/ChatLineWidget';
+import { MessageDataSource } from '../datasource/MessageDataSource';
 import nativeModule from 'libentry.so';
 
 @Entry
@@ -12,7 +13,7 @@ struct IntelligentChatPage {
   private promptAction: PromptAction = this.uiContext.getPromptAction();
   private viewModel: IntelligentChatViewModel = new IntelligentChatViewModel();
   // 消息列表
-  @State msgList: Message[] = [];
+  private msgList: MessageDataSource = new MessageDataSource();
   // 对话输入框的值
   @State chatInput: string = ''
   // 按钮的可见度
@@ -64,22 +65,18 @@ struct IntelligentChatPage {
 
   @Builder
   private ChatListView() {
-    Scroll() {
-      Column() {
-        ForEach(this.msgList, (message: Message) => {
-          ChatLineWidget({ msg: message });
-        }, (_message: Message, index: number) => `chat-list-key-${index}`)
-      }
-      .width('100%')
-      .padding({
-        left: 10,
-        top: 10,
-        right: 10,
-        bottom: 10
-      })
-      .alignItems(HorizontalAlign.Start)
+    List() {
+      LazyForEach(this.msgList, (message: Message) => {
+        ListItem() {
+          ChatLineWidget({ msg: message })
+        }
+        .width('100%')
+      }, (_message: Message, index: number) => `chat-list-key-${index}`)
     }
-    .align(Alignment.TopStart)
+    .width('100%')
+    .padding({ left: 10, right: 10 })
+    .contentStartOffset(10)
+    .contentEndOffset(10)
     .layoutWeight(1)
     .backgroundColor('#F8F7F8')
     .scrollBar(BarState.Off)
@@ -123,7 +120,7 @@ struct IntelligentChatPage {
           this.isShowLoading = true;
           // 写入到消息列表
           const message: Message = new Message('user', this.chatInput);
-          this.msgList = [...this.msgList, message];
+          this.msgList.pushData(message);
 
           // 构建请求体
           const requestMessageList = new Array<Message>();
@@ -138,11 +135,9 @@ struct IntelligentChatPage {
           // 处理请求结果
           if (chatResponse.code === 0) {
             const choices: Choice[] = chatResponse.choices;
-            const responseMessageList = new Array<Message>();
             for (const choicesElement of choices) {
-              responseMessageList.push(new Message(choicesElement.message.role, choicesElement.message.content))
+              this.msgList.pushData(new Message(choicesElement.message.role, choicesElement.message.content));
             }
-            this.msgList = [...this.msgList, ...responseMessageList];
 
             // 清空对话框
             this.chatInput = '';
